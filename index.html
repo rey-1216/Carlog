@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="愛車ログ">
+<meta name="theme-color" content="#141516">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>愛車ログ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#121314);--card:light-dark(#fff,#1c1e20);--ink:light-dark(#141516,#eeeeec);--mute:light-dark(#62666b,#9ca1a6);--line:light-dark(#e1e1dd,#2c2f32);--red:light-dark(#d4001a,#ff3b4e);--band:#141516;--fuel:light-dark(#0a6fb8,#4fb0f5);--mnt:light-dark(#8a5a00,#f0b43c);--trk:light-dark(#d4001a,#ff3b4e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed","Zen Kaku Gothic New",sans-serif;font-weight:800;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);color:#f2f2f0;padding:calc(14px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+header h1{margin:0;font-size:15px;font-weight:700;color:#b9bcc0}
+.cars{display:flex;gap:8px;margin:12px 0 0}
+.cars button{flex:1;min-height:52px;border:0;border-radius:12px 12px 0 0;background:#25282b;color:#b9bcc0;font-weight:900;font-size:17px;padding:8px}
+.cars button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:inset 0 4px 0 var(--red)}
+#warn{display:none;background:#fff3cd;color:#5a4300;padding:8px 16px;font-size:14px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{flex:1}
+.sync{display:flex;align-items:center;gap:8px;font-size:13px;color:#b9bcc0}
+.sync a{color:#f2f2f0;text-decoration:none;border:1px solid #3a3e42;border-radius:999px;padding:8px 12px;min-height:40px;display:inline-flex;align-items:center}
+.sync button{background:transparent;border:1px solid #3a3e42;color:#f2f2f0;border-radius:999px;min-height:40px;padding:0 12px;font-size:13px}
+#st::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,#888);margin-right:6px;vertical-align:middle}
+</style>
+<header><div class="wrap">
+<div class="top"><h1>愛車ログ</h1>
+<div class="sync"><span id="st">接続中…</span><button id="reload" type="button">更新</button><a id="sheet" href="#" target="_blank" rel="noopener noreferrer" hidden>スプシ ↗</a><button id="openSet" type="button">設定</button></div></div>
+<div class="cars" id="cars"></div>
+</div></header>
+<div id="warn"></div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;padding:18px 0 8px}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{background:var(--card);border-radius:16px;padding:18px 20px;border:1px solid var(--line)}
+.big .lbl{color:var(--mute);font-size:14px;font-weight:700}
+.big .v{font-size:76px;line-height:1;margin:6px 0 2px}
+.big .v small{font-size:24px;margin-left:4px}
+.big .sub{color:var(--mute);font-size:14px}
+.kpis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.k .lbl{color:var(--mute);font-size:13px;font-weight:700}
+.k .v{font-size:30px;line-height:1.1}
+.k .v small{font-size:15px;margin-left:2px}
+.k.alert{border-color:var(--red)}.k.alert .v{color:var(--red)}
+.spark{display:flex;align-items:flex-end;gap:4px;height:64px;margin-top:12px}
+.spark i{flex:1;background:var(--fuel);border-radius:3px 3px 0 0;opacity:.85;min-height:3px}
+.spark i:last-child{background:var(--red);opacity:1}
+</style>
+<main class="wrap">
+<section class="hero">
+<div class="big">
+<div class="lbl">平均燃費（満タン法）</div>
+<div class="v num" id="avg">—</div>
+<div class="sub" id="avgsub">満タン給油を2回記録すると計算されます</div>
+<div class="spark" id="spark" aria-label="直近の燃費推移"></div>
+</div>
+<div class="kpis">
+<div class="k"><div class="lbl">今月の出費</div><div class="v num" id="kMonth">—</div></div>
+<div class="k"><div class="lbl">今年の出費</div><div class="v num" id="kYear">—</div></div>
+<div class="k"><div class="lbl">1kmあたり</div><div class="v num" id="kPerKm">—</div></div>
+<div class="k" id="kOilBox"><div class="lbl">オイル交換から</div><div class="v num" id="kOil">—</div></div>
+</div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;margin:14px 0 12px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.tabs button{flex:1;min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel[hidden]{display:none}
+</style>
+<nav class="tabs" role="tablist">
+<button role="tab" data-tab="add" aria-selected="true">＋ 記録する</button>
+<button role="tab" data-tab="list" aria-selected="false">履歴</button>
+<button role="tab" data-tab="stats" aria-selected="false">集計</button>
+</nav>
+
+<style>
+.form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.kind{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.kind label{display:flex;align-items:center;justify-content:center;min-height:48px;border:2px solid var(--line);border-radius:12px;font-weight:900;cursor:pointer;text-align:center;line-height:1.2;padding:4px}
+.kind input{position:absolute;opacity:0}
+.kind input:checked+span{color:var(--c)}
+.kind label:has(input:checked){border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
+.kind input:focus-visible+span{outline:3px solid var(--red);outline-offset:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.full{grid-column:1/-1}
+.f label{display:block;font-size:13px;font-weight:700;color:var(--mute);margin-bottom:4px}
+.f input,.f select,.f textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px}
+.chk{display:flex;align-items:center;gap:10px;min-height:46px;font-weight:700}
+.chk input{width:24px;height:24px;accent-color:var(--red)}
+.calc{font-size:14px;color:var(--mute);margin-top:4px}
+.row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 22px;border-radius:12px;border:0;background:var(--red);color:#fff;font-weight:900;flex:1}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);flex:0 0 auto}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+</style>
+<section class="panel" id="p-add">
+<form class="form" id="form" autocomplete="off">
+<div class="kind" role="radiogroup" aria-label="記録の種類">
+<label style="--c:var(--fuel)"><input type="radio" name="kind" id="kFuel" value="fuel" checked><span>⛽︎ 給油</span></label>
+<label style="--c:var(--mnt)"><input type="radio" name="kind" id="kMnt" value="mnt"><span>整備・消耗品</span></label>
+<label style="--c:var(--trk)"><input type="radio" name="kind" id="kTrk" value="trk"><span>サーキット</span></label>
+</div>
+<div class="grid">
+<div class="f"><label for="fDate">日付</label><input type="date" id="fDate" required></div>
+<div class="f" id="wOdo"><label for="fOdo">オドメーター（km）</label><input type="number" id="fOdo" inputmode="numeric" min="0" step="1"></div>
+<div class="f fuel"><label for="fLit">給油量（L）</label><input type="number" id="fLit" inputmode="decimal" min="0" step="0.01"></div>
+<div class="f fuel"><label for="fPrice">単価（円/L）</label><input type="number" id="fPrice" inputmode="decimal" min="0" step="0.1"></div>
+<div class="f mnt"><label for="fCat">項目</label><select id="fCat"><option>オイル交換</option><option>オイルエレメント</option><option>タイヤ</option><option>ブレーキ</option><option>バッテリー</option><option>ワイパー</option><option>洗車・コーティング</option><option>点検・車検</option><option>パーツ・カスタム</option><option>その他</option></select></div>
+<div class="f trk"><label for="fCirc">サーキット名</label><input type="text" id="fCirc" list="circuits" placeholder="例：鈴鹿ツインサーキット"><datalist id="circuits"></datalist></div>
+<div class="f trk"><label for="fTcat">内訳</label><select id="fTcat"><option>走行料</option><option>ライセンス・会費</option><option>タイヤ</option><option>ブレーキパッド</option><option>燃料</option><option>交通費・宿泊</option><option>その他</option></select></div>
+<div class="f"><label for="fAmt">金額（円）</label><input type="number" id="fAmt" inputmode="numeric" min="0" step="1" required></div>
+<div class="f fuel full"><label class="chk"><input type="checkbox" id="fFull" checked> 満タン給油（燃費計算に使う）</label></div>
+<div class="f full"><label for="fMemo">メモ</label><input type="text" id="fMemo" placeholder="スタンド名、銘柄、走行枠など"></div>
+</div>
+<div class="calc" id="calc"></div>
+<div class="row">
+<button type="submit" class="btn" id="save">記録する</button>
+<button type="button" class="btn ghost" id="cancel" hidden>編集をやめる</button>
+</div>
+</form>
+</section>
+
+<style>
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filters button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.list{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.item{display:grid;grid-template-columns:6px minmax(0,1fr) auto;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 12px 12px 0;align-items:center}
+.item .bar{align-self:stretch;border-radius:0 4px 4px 0}
+.item .t{font-weight:900}
+.item .m{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.item .r{text-align:right}
+.item .r .num{font-size:22px}
+.item .acts{display:flex;gap:4px;justify-content:flex-end;margin-top:2px}
+.item .acts button{min-height:36px;min-width:44px;border:0;background:transparent;color:var(--mute);font-size:13px;text-decoration:underline}
+.empty{color:var(--mute);text-align:center;padding:40px 0}
+.mh{font-weight:900;margin:16px 0 6px;font-size:14px;color:var(--mute)}
+</style>
+<section class="panel" id="p-list" hidden>
+<div class="filters" id="filters">
+<button data-f="all" aria-pressed="true">すべて</button>
+<button data-f="fuel" aria-pressed="false">給油</button>
+<button data-f="mnt" aria-pressed="false">整備</button>
+<button data-f="trk" aria-pressed="false">サーキット</button>
+</div>
+<ul class="list" id="list"></ul>
+</section>
+
+<style>
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.box h2{font-size:18px;margin:0 0 12px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-bottom:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.mrow{display:grid;grid-template-columns:3.5em minmax(0,1fr) 6.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.mrow .track{display:flex;height:20px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--line) 60%,transparent)}
+.mrow .track span{height:100%}
+.mrow .amt{text-align:right}
+.split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.split div{border-top:4px solid var(--c);padding-top:6px}
+.split .v{font-size:24px}
+.split .lbl{font-size:13px;color:var(--mute)}
+.ecorow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.ecorow .b{height:14px;background:var(--fuel);border-radius:3px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+textarea#csv{width:100%;min-height:120px;margin-top:10px;font-size:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px}
+</style>
+<section class="panel" id="p-stats" hidden>
+<div class="box">
+<h2 id="yearTitle">今年の内訳</h2>
+<div class="split" id="split"></div>
+</div>
+<div class="box">
+<h2>月別の出費（直近12か月）</h2>
+<div class="legend"><span><i style="background:var(--fuel)"></i>給油</span><span><i style="background:var(--mnt)"></i>整備・消耗品</span><span><i style="background:var(--trk)"></i>サーキット</span></div>
+<div id="months"></div>
+</div>
+<div class="box">
+<h2>燃費の記録（満タン区間ごと）</h2>
+<div id="eco"></div>
+</div>
+<div class="box">
+<h2>データの書き出し</h2>
+<div class="tools"><button class="btn ghost" id="mkcsv">CSVを表示</button><button class="btn ghost" id="cpcsv">CSVをコピー</button></div>
+<textarea id="csv" readonly hidden aria-label="CSV"></textarea>
+</div>
+</section>
+</main>
+<style>
+#setup{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 96%,transparent);z-index:30;display:flex;align-items:center;justify-content:center;padding:20px}
+#setup[hidden]{display:none}
+#setup .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(460px,100%)}
+#setup h2{margin:0 0 4px;font-size:22px}
+#setup p{margin:0 0 16px;color:var(--mute);font-size:14px}
+#setup .f{margin-bottom:12px}
+#setErr{color:var(--red);font-size:14px;min-height:1.4em}
+</style>
+<div id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="setH">
+<form class="card" id="setForm" autocomplete="off">
+<h2 id="setH">はじめの設定</h2>
+<p>Apps ScriptのウェブアプリURLと、Code.gsに書いた合言葉を入れてください。この端末に保存されます。</p>
+<div class="f"><label for="sUrl">ウェブアプリURL（/exec で終わるもの）</label><input id="sUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" required></div>
+<div class="f"><label for="sKey">合言葉</label><input id="sKey" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" required></div>
+<div id="setErr"></div>
+<div class="row"><button class="btn" id="setSave" type="submit">接続する</button><button class="btn ghost" id="setClose" type="button">閉じる</button></div>
+</form>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KIND={fuel:{n:'給油',c:'var(--fuel)'},mnt:{n:'整備・消耗品',c:'var(--mnt)'},trk:{n:'サーキット',c:'var(--trk)'}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let cars=[{id:'cc',name:'カローラクロス'},{id:'gr',name:'GRヤリス'}];
+let car='cc',entries=[],filter='all',editing=null;
+try{const c=localStorage.getItem('carlog.car');if(c)car=c}catch(e){}
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)}
+
+function drawCars(){
+  $('cars').innerHTML=cars.map(c=>`<button data-car="${c.id}" aria-pressed="${c.id===car}">${esc(c.name)}</button>`).join('');
+}
+$('cars').addEventListener('click',e=>{const b=e.target.closest('[data-car]');if(!b)return;car=b.dataset.car;try{localStorage.setItem('carlog.car',car)}catch(e){}drawCars();render()});
+
+// tabs
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab)});
+function showTab(t){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['add','list','stats'].forEach(x=>$('p-'+x).hidden=x!==t)}
+
+// form kind
+function kind(){return document.querySelector('input[name=kind]:checked').value}
+function syncKind(){const k=kind();document.querySelectorAll('.f.fuel').forEach(e=>e.hidden=k!=='fuel');document.querySelectorAll('.f.mnt').forEach(e=>e.hidden=k!=='mnt');document.querySelectorAll('.f.trk').forEach(e=>e.hidden=k!=='trk');$('fOdo').required=k==='fuel';$('fLit').required=k==='fuel';calc()}
+document.querySelectorAll('input[name=kind]').forEach(r=>r.addEventListener('change',syncKind));
+function calc(){
+  if(kind()!=='fuel'){$('calc').textContent='';return}
+  const l=+$('fLit').value,p=+$('fPrice').value,a=+$('fAmt').value;
+  let t='';
+  if(l&&p&&!a)t=`金額の目安：${yen(l*p)}（タップで入力）`;
+  else if(l&&a)t=`単価：${(a/l).toFixed(1)} 円/L`;
+  const mine=carEntries().filter(e=>e.kind==='fuel'&&e.odo).sort((a,b)=>b.odo-a.odo);
+  const o=+$('fOdo').value;
+  if(o&&mine[0]&&!editing&&o>mine[0].odo)t+=(t?'　':'')+`前回給油から ${(o-mine[0].odo).toLocaleString()} km`;
+  $('calc').textContent=t;
+}
+['fLit','fPrice','fAmt','fOdo'].forEach(i=>$(i).addEventListener('input',calc));
+$('calc').addEventListener('click',()=>{const l=+$('fLit').value,p=+$('fPrice').value;if(l&&p&&!+$('fAmt').value){$('fAmt').value=Math.round(l*p);calc()}});
+
+function resetForm(){const k=kind();$('form').reset();document.querySelector(`input[name=kind][value=${k}]`).checked=true;$('fDate').value=today();$('fFull').checked=true;editing=null;$('save').textContent='記録する';$('cancel').hidden=true;syncKind()}
+$('cancel').addEventListener('click',resetForm);
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const k=kind();
+  const rec={id:editing||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),car,kind:k,date:$('fDate').value,odo:+$('fOdo').value||null,amount:+$('fAmt').value||0,memo:$('fMemo').value.trim(),ts:Date.now()};
+  if(k==='fuel'){rec.liters=+$('fLit').value||0;rec.price=+$('fPrice').value||null;rec.full=$('fFull').checked}
+  if(k==='mnt')rec.cat=$('fCat').value;
+  if(k==='trk'){rec.circuit=$('fCirc').value.trim();rec.cat=$('fTcat').value}
+  const was=!!editing;
+  if(await put(rec)){resetForm();toast(was?'更新しました':'記録しました')}
+});
+
+function fillForm(r){
+  document.querySelector(`input[name=kind][value=${r.kind}]`).checked=true;syncKind();
+  $('fDate').value=r.date;$('fOdo').value=r.odo??'';$('fAmt').value=r.amount??'';$('fMemo').value=r.memo??'';
+  if(r.kind==='fuel'){$('fLit').value=r.liters??'';$('fPrice').value=r.price??'';$('fFull').checked=!!r.full}
+  if(r.kind==='mnt')$('fCat').value=r.cat;
+  if(r.kind==='trk'){$('fCirc').value=r.circuit??'';$('fTcat').value=r.cat}
+  editing=r.id;$('save').textContent='更新する';$('cancel').hidden=false;calc();showTab('add');scrollTo({top:$('p-add').offsetTop-80});
+}
+
+// list
+$('filters').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;$('filters').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawList()});
+let armed=null;
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const r=entries.find(x=>x.id===b.dataset.id);if(!r)return;
+  if(b.dataset.act==='edit')fillForm(r);
+  else if(armed===r.id){armed=null;if(await del(r.id))toast('削除しました')}
+  else{armed=r.id;b.textContent='本当に削除';setTimeout(()=>{if(armed===r.id){armed=null;drawList()}},3000)}
+});
+function carEntries(){return entries.filter(e=>e.car===car)}
+function sorted(a){return a.slice().sort((x,y)=>y.date.localeCompare(x.date)||(y.odo||0)-(x.odo||0)||y.ts-x.ts)}
+
+function econ(list){ // full-to-full
+  const f=list.filter(e=>e.kind==='fuel'&&e.odo).sort((a,b)=>a.odo-b.odo||a.date.localeCompare(b.date));
+  const out=[];let start=null,lit=0;
+  for(const e of f){
+    if(start===null){if(e.full)start=e;continue}
+    lit+=e.liters||0;
+    if(e.full){const km=e.odo-start.odo;if(km>0&&lit>0)out.push({date:e.date,km,lit,kmpl:km/lit,id:e.id});start=e;lit=0}
+  }
+  return out;
+}
+
+function drawList(){
+  const a=sorted(carEntries()).filter(e=>filter==='all'||e.kind===filter);
+  const eco=Object.fromEntries(econ(carEntries()).map(x=>[x.id,x.kmpl]));
+  if(!a.length){$('list').innerHTML=`<li class="empty">まだ記録がありません</li>`;return}
+  let m='';
+  $('list').innerHTML=a.map(r=>{
+    const mh=r.date.slice(0,7);let h='';
+    if(mh!==m){m=mh;h=`<li class="mh">${+mh.slice(0,4)}年${+mh.slice(5)}月</li>`}
+    const K=KIND[r.kind];
+    let t=r.kind==='fuel'?`給油 ${(r.liters||0).toFixed(2)}L`:r.kind==='mnt'?esc(r.cat):`${esc(r.circuit||'サーキット')}・${esc(r.cat)}`;
+    let sub=[r.date.slice(5).replace('-','/'),r.odo?r.odo.toLocaleString()+' km':'',r.kind==='fuel'&&r.liters&&r.amount?(r.amount/r.liters).toFixed(1)+'円/L':'',r.kind==='fuel'&&!r.full?'継ぎ足し':'',eco[r.id]?`<b style="color:var(--fuel)">${eco[r.id].toFixed(1)} km/L</b>`:'',esc(r.memo)].filter(Boolean).join('・');
+    return h+`<li class="item"><span class="bar" style="background:${K.c}"></span><div><div class="t">${t}</div><div class="m">${sub}</div></div><div class="r"><div class="num">${yen(r.amount)}</div><div class="acts"><button data-act="edit" data-id="${esc(r.id)}">編集</button><button data-act="del" data-id="${esc(r.id)}">削除</button></div></div></li>`;
+  }).join('');
+}
+
+function drawTop(){
+  const a=carEntries(),eco=econ(a);
+  if(eco.length){const km=eco.reduce((s,x)=>s+x.km,0),l=eco.reduce((s,x)=>s+x.lit,0);$('avg').innerHTML=`${(km/l).toFixed(1)}<small>km/L</small>`;$('avgsub').textContent=`直近 ${eco.at(-1).kmpl.toFixed(1)} km/L・${eco.length}区間 ${km.toLocaleString()} km`}
+  else{$('avg').textContent='—';$('avgsub').textContent='満タン給油を2回記録すると計算されます'}
+  const last=eco.slice(-12),mx=Math.max(...last.map(x=>x.kmpl),1);
+  $('spark').innerHTML=last.map(x=>`<i style="height:${(x.kmpl/mx*100).toFixed(0)}%" title="${x.kmpl.toFixed(1)} km/L"></i>`).join('');
+  const t=today(),ym=t.slice(0,7),y=t.slice(0,4);
+  const sum=f=>a.filter(f).reduce((s,e)=>s+(e.amount||0),0);
+  $('kMonth').textContent=yen(sum(e=>e.date.startsWith(ym)));
+  $('kYear').textContent=yen(sum(e=>e.date.startsWith(y)));
+  const od=a.filter(e=>e.odo).map(e=>e.odo);
+  if(od.length>1){const span=Math.max(...od)-Math.min(...od);const first=a.filter(e=>e.odo).sort((p,q)=>p.odo-q.odo)[0];const cost=sum(e=>e!==first);$('kPerKm').innerHTML=span>0?`${(cost/span).toFixed(1)}<small>円</small>`:'—'}else $('kPerKm').textContent='—';
+  const oil=a.filter(e=>e.kind==='mnt'&&e.cat==='オイル交換'&&e.odo).sort((p,q)=>q.odo-p.odo)[0];
+  const cur=od.length?Math.max(...od):null;
+  if(oil&&cur!=null){const d=cur-oil.odo;$('kOil').innerHTML=`${d.toLocaleString()}<small>km</small>`;$('kOilBox').classList.toggle('alert',d>=5000)}else{$('kOil').textContent='—';$('kOilBox').classList.remove('alert')}
+}
+
+function drawStats(){
+  const a=carEntries(),y=today().slice(0,4);
+  $('yearTitle').textContent=`${y}年の内訳`;
+  $('split').innerHTML=Object.entries(KIND).map(([k,K])=>`<div style="--c:${K.c}"><div class="lbl">${K.n}</div><div class="v num">${yen(a.filter(e=>e.kind===k&&e.date.startsWith(y)).reduce((s,e)=>s+e.amount,0))}</div></div>`).join('');
+  const now=new Date(),ms=[];
+  for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+  const rows=ms.map(m=>{const r={m};for(const k in KIND)r[k]=a.filter(e=>e.kind===k&&e.date.startsWith(m)).reduce((s,e)=>s+e.amount,0);r.t=r.fuel+r.mnt+r.trk;return r});
+  const mx=Math.max(...rows.map(r=>r.t),1);
+  $('months').innerHTML=rows.map(r=>`<div class="mrow"><span>${+r.m.slice(5)}月</span><div class="track">${Object.keys(KIND).map(k=>r[k]?`<span style="width:${(r[k]/mx*100).toFixed(1)}%;background:${KIND[k].c}"></span>`:'').join('')}</div><span class="amt num">${r.t?yen(r.t):'—'}</span></div>`).join('');
+  const eco=econ(a).slice(-15).reverse(),em=Math.max(...eco.map(x=>x.kmpl),1);
+  $('eco').innerHTML=eco.length?eco.map(x=>`<div class="ecorow"><span>${x.date.slice(2).replace(/-/g,'/')}</span><div><div class="b" style="width:${(x.kmpl/em*100).toFixed(0)}%"></div></div><span class="num" style="text-align:right">${x.kmpl.toFixed(1)}</span></div>`).join('')+'<div class="calc">単位：km/L　直近15区間</div>':'<div class="calc">満タン給油を2回以上記録すると表示されます</div>';
+  $('circuits').innerHTML=[...new Set(entries.filter(e=>e.circuit).map(e=>e.circuit))].map(c=>`<option value="${esc(c)}">`).join('');
+}
+
+function csv(){
+  const h=['車','種類','日付','オドメーター','項目','サーキット','給油量L','単価','満タン','金額','メモ'];
+  const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return [h,...sorted(entries).map(e=>[cars.find(c=>c.id===e.car)?.name,KIND[e.kind].n,e.date,e.odo,e.cat,e.circuit,e.liters,e.price,e.kind==='fuel'?(e.full?'○':''):'',e.amount,e.memo])].map(r=>r.map(q).join(',')).join('\n');
+}
+$('mkcsv').addEventListener('click',()=>{$('csv').hidden=false;$('csv').value=csv()});
+$('cpcsv').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());toast('コピーしました')}catch(e){$('csv').hidden=false;$('csv').value=csv();$('csv').select();toast('コピーできないので表示しました')}});
+
+function render(){drawTop();drawList();drawStats();calc()}
+
+// storage: Apps Script（同じスプシの「記録」タブ）
+const KN={fuel:'給油',mnt:'整備・消耗品',trk:'サーキット'};
+const KR=Object.fromEntries(Object.entries(KN).map(([k,v])=>[v,k]));
+let busy=false;
+function status(t,c){$('st').textContent=t;$('st').style.setProperty('--c',c)}
+function cacheSave(){try{localStorage.setItem('carlog.cache',JSON.stringify(entries))}catch(e){}}
+function cacheLoad(){try{return JSON.parse(localStorage.getItem('carlog.cache')||'null')}catch(e){return null}}
+const num=v=>{if(v===''||v==null)return null;const n=+String(v).replace(/[,¥円\s]/g,'');return isFinite(n)?n:null};
+function toDate(v){
+  if(v==null||v==='')return '';
+  const m=String(v).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):String(v);
+}
+function fromRow(r,i){
+  const id=String(r[11]??'').trim();if(!id)return null;
+  const kind=KR[r[2]]||'mnt',carId=(cars.find(c=>c.name===r[1])||cars[0]).id;
+  const e={id,car:carId,kind,date:toDate(r[0]),odo:num(r[3]),amount:num(r[9])||0,memo:String(r[10]??''),ts:i};
+  if(kind==='fuel'){e.liters=num(r[6])||0;e.price=num(r[7]);e.full=String(r[8]??'').trim()!==''}
+  if(kind==='mnt')e.cat=String(r[4]??'')||'その他';
+  if(kind==='trk'){e.circuit=String(r[5]??'');e.cat=String(r[4]??'')||'その他'}
+  return e;
+}
+function toRow(e){
+  const b=v=>v==null||v===''?'':v;
+  return [e.date,cars.find(c=>c.id===e.car).name,KN[e.kind],b(e.odo),b(e.cat),b(e.circuit),e.kind==='fuel'?b(e.liters):'',e.kind==='fuel'?b(e.price):'',e.kind==='fuel'&&e.full?'○':'',e.amount||0,e.memo||'',e.id];
+}
+let API='',KEY='';
+try{API=localStorage.getItem('carlog.api')||'';KEY=localStorage.getItem('carlog.key')||''}catch(e){}
+async function api(action,data={},url=API,key=KEY){
+  const r=await fetch(url,{method:'POST',body:JSON.stringify({key,action,...data})});
+  const j=await r.json();
+  if(!j.ok){const e=new Error(j.error);e.code=j.error;throw e}
+  if(j.url){$('sheet').href=j.url;$('sheet').hidden=false}
+  return j.rows;
+}
+function take(rows){entries=(rows||[]).map(fromRow).filter(Boolean);cacheSave();render();status('スプシと同期済み','#3ccf6e')}
+function errMsg(e){return e?.code==='key'?'合言葉が違います':e?.code==='missing'?'スプシ側で行が見つかりません':navigator.onLine===false?'オフラインです':'通信に失敗しました'}
+async function load(){
+  if(!API||!KEY){openSetup();return}
+  status('同期中…','#f0b43c');
+  try{take(await api('list'))}catch(e){console.error(e);status(errMsg(e),'#ff3b4e');if(e.code==='key')openSetup(errMsg(e))}
+}
+function setBusy(b){busy=b;$('save').disabled=b;$('save').style.opacity=b?.5:1}
+async function put(r){
+  if(!API){openSetup();return false}
+  setBusy(true);status('保存中…','#f0b43c');
+  try{
+    const isNew=!entries.some(x=>x.id===r.id);
+    take(await api(isNew?'add':'update',{row:toRow(r)}));return true;
+  }catch(e){console.error(e);status(errMsg(e),'#ff3b4e');toast('保存できませんでした');return false}
+  finally{setBusy(false)}
+}
+async function del(id){
+  status('削除中…','#f0b43c');
+  try{take(await api('delete',{id}));return true}
+  catch(e){console.error(e);status(errMsg(e),'#ff3b4e');toast('削除できませんでした');return false}
+}
+function openSetup(msg){$('sUrl').value=API;$('sKey').value=KEY;$('setErr').textContent=msg||'';$('setClose').hidden=!API;$('setup').hidden=false}
+$('openSet').addEventListener('click',()=>openSetup());
+$('setClose').addEventListener('click',()=>$('setup').hidden=true);
+$('setForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const u=$('sUrl').value.trim(),k=$('sKey').value.trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){$('setErr').textContent='URLが正しくないようです';return}
+  $('setSave').disabled=true;$('setErr').textContent='接続を確認中…';
+  try{
+    const rows=await api('list',{},u,k);
+    API=u;KEY=k;try{localStorage.setItem('carlog.api',u);localStorage.setItem('carlog.key',k)}catch(e){}
+    $('setup').hidden=true;take(rows);toast('接続しました');
+  }catch(err){$('setErr').textContent=err.code==='key'?'合言葉が違います':'接続できませんでした（URLとデプロイ設定を確認）'}
+  finally{$('setSave').disabled=false}
+});
+$('reload').addEventListener('click',load);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&API&&!busy)load()});
+
+drawCars();$('fDate').value=today();syncKind();
+const c0=cacheLoad();if(c0){entries=c0}render();
+load();
+}
+</script>
+</body>
+</html>
